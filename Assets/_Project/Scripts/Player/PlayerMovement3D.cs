@@ -54,24 +54,22 @@ public class PlayerMovement3D : MonoBehaviour
 
     private void IntentarMover(Vector3 direction)
     {
-        // 1. Girar a Jack instantáneamente hacia la dirección deseada en 3D
+        // 1. Girar a Jack instantáneamente
         transform.forward = direction;
 
-        // 2. RADAR 1: ¿Hay un muro justo frente a Jack? (1 casilla de distancia)
+        // 2. RADAR 1: ¿Hay un muro justo frente a Jack?
         if (Physics.Raycast(transform.position, direction, 1f, capaObstaculo))
         {
-            // Camino bloqueado por pared
             ActualizarAnimador(0f, false);
             return;
         }
 
-        // 3. RADAR 2: ¿Hay una caja de basura frente a Jack?
+        // 3. RADAR 2: ¿Hay una caja de basura o piedra frente a Jack?
         if (Physics.Raycast(transform.position, direction, out RaycastHit hitBasura, 1f, capaBasura))
         {
             Transform caja = hitBasura.transform;
 
-            // RADAR SECUNDARIO: Desde el centro de la caja, miramos 1 casilla más allá.
-            // Si hay un muro O otra caja detrás, NO se puede empujar (Regla de 1 solo bloque).
+            // RADAR SECUNDARIO: ¿Hay un muro o caja bloqueando detrás?
             LayerMask capasBloqueantes = capaObstaculo | capaBasura;
             if (Physics.Raycast(caja.position, direction, 1f, capasBloqueantes))
             {
@@ -79,13 +77,28 @@ public class PlayerMovement3D : MonoBehaviour
                 return;
             }
 
-            // Camino libre detrás de la caja: Empujamos caja y movemos a Jack juntos
+            // RADAR TERCIARIO (NUEVO): Prevenir que la Piedra entre a los Contenedores
+            if (caja.CompareTag("Piedra"))
+            {
+                // Lanzamos un rayo que detecta Triggers (como los tachos)
+                if (Physics.Raycast(caja.position, direction, out RaycastHit hitTrigger, 1f, Physics.AllLayers, QueryTriggerInteraction.Collide))
+                {
+                    if (hitTrigger.transform.GetComponent<ContenedorReciclaje3D>() != null)
+                    {
+                        // Es un tacho y estamos empujando una piedra. Bloqueamos el paso.
+                        ActualizarAnimador(0f, false);
+                        return;
+                    }
+                }
+            }
+
+            // 4. Camino despejado: Empujamos caja y movemos a Jack
             ActualizarAnimador(1f, true);
             StartCoroutine(MoveToGridPosition(direction, caja));
             return;
         }
 
-        // 4. Camino totalmente despejado: Jack camina normal
+        // 5. Camino totalmente despejado sin cajas: Jack camina normal
         ActualizarAnimador(1f, false);
         StartCoroutine(MoveToGridPosition(direction, null));
     }
