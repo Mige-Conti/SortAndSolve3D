@@ -1,25 +1,36 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using Unity.Cinemachine; // NUEVO NAMESPACE EN UNITY 6
+using Unity.Cinemachine;
 
 public class TabletaInteractuable : MonoBehaviour
 {
-    [Header("UI Flotante")]
+    [Header("UI Flotante y Gestor")]
     public GameObject canvasFlotante;
+    public DialogoLeydi gestorDialogo;
+
+    [Header("Diálogos de este Nivel (Editable en Inspector)")]
+    public LineaDialogo[] conversacionDelNivel;
 
     [Header("Cámaras")]
-    public CinemachineCamera camaraTerceraPersona; // NUEVO TIPO DE COMPONENTE
+    public CinemachineCamera camaraTerceraPersona;
     public CinemachineCamera camaraIsometrica;
 
     private bool jugadorEnRango = false;
     private bool interaccionCompletada = false;
+    private PlayerMovement3D jackMovement;
+
+    void Start()
+    {
+        jackMovement = FindFirstObjectByType<PlayerMovement3D>();
+        if (canvasFlotante != null) canvasFlotante.SetActive(false);
+    }
 
     private void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player") && !interaccionCompletada)
         {
             jugadorEnRango = true;
-            canvasFlotante.SetActive(true);
+            if (canvasFlotante != null) canvasFlotante.SetActive(true);
         }
     }
 
@@ -28,30 +39,34 @@ public class TabletaInteractuable : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             jugadorEnRango = false;
-            canvasFlotante.SetActive(false);
+            if (canvasFlotante != null) canvasFlotante.SetActive(false);
         }
     }
 
     private void Update()
     {
+        // Evita abrir de nuevo si el diálogo ya está en curso
         if (jugadorEnRango && !interaccionCompletada && Keyboard.current.eKey.wasPressedThisFrame)
         {
-            IniciarDialogoLeydi();
+            IniciarSecuencia();
         }
     }
 
-    private void IniciarDialogoLeydi()
+    private void IniciarSecuencia()
     {
         interaccionCompletada = true;
-        canvasFlotante.SetActive(false);
+        if (canvasFlotante != null) canvasFlotante.SetActive(false);
 
-        Debug.Log("Iniciando Interfaz de Leydi... (Próxima Fase)");
-        FinalizarDialogoYEmpezarNivel();
+        if (jackMovement != null) jackMovement.enabled = false;
+
+        gestorDialogo.IniciarConversacion(conversacionDelNivel, FinalizarDialogoYEmpezarNivel);
     }
 
     private void FinalizarDialogoYEmpezarNivel()
     {
         camaraTerceraPersona.Priority = 9;
         camaraIsometrica.Priority = 11;
+
+        if (jackMovement != null) jackMovement.enabled = true;
     }
 }
