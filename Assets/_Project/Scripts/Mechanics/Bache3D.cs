@@ -4,6 +4,7 @@ using UnityEngine;
 public class Bache3D : MonoBehaviour
 {
     private bool estaRelleno = false;
+    public bool EstaRelleno { get { return estaRelleno; } }
 
     private void OnTriggerEnter(Collider other)
     {
@@ -13,17 +14,20 @@ public class Bache3D : MonoBehaviour
         if (other.gameObject.layer == LayerMask.NameToLayer("Basura"))
         {
             estaRelleno = true;
+            AudioFX.ReproducirEn(Sonido.Hundir, transform.position, 0.9f);
+            EfectosJuego.Rafaga(transform.position + Vector3.up * 0.2f, new Color(0.5f, 0.45f, 0.4f, 1f), 12, 2f, 0.12f, 0.6f, 2f);
             StartCoroutine(HundirBloque(other.transform));
 
             // 2. Lógica de Victoria/Derrota
             if (other.CompareTag("Piedra"))
             {
                 Debug.Log("Piedra encajada. Camino seguro.");
+                if (GameManager.Instance != null) GameManager.Instance.MostrarAviso("Bache rellenado: camino seguro");
             }
             else
             {
-                Debug.Log("¡ERROR! Empujaste basura a un bache. TODO: Conectar con UI para Game Over.");
-                // Aquí llamaremos al GameManager cuando hagamos la UI
+                Debug.Log("¡ERROR! Empujaste basura a un bache.");
+                if (GameManager.Instance != null) GameManager.Instance.ResiduoPerdido("El residuo cayó al bache y ya no se puede recuperar.");
             }
         }
         else if (other.CompareTag("Player"))

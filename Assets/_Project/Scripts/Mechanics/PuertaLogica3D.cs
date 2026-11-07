@@ -22,6 +22,7 @@ public class PuertaLogica3D : MonoBehaviour
     public void CambiarEstado(bool abrir)
     {
         if (rutinaMovimiento != null) StopCoroutine(rutinaMovimiento);
+        AudioFX.ReproducirEn(Sonido.Puerta, transform.position, 0.8f, 0.03f);
 
         // Si la abrimos, apagamos el collider de inmediato para que Jack pueda pasar
         if (abrir) miCollider.enabled = false;

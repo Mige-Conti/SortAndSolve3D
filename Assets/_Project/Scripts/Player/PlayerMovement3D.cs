@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 public class PlayerMovement3D : MonoBehaviour
 {
     [Header("Configuración de Movimiento")]
-    public float moveSpeed = 6f;
+    public float moveSpeed = 7f;
     public InputAction moveAction;
 
     [Header("Capas de Detección (Raycast 3D)")]
@@ -17,45 +17,74 @@ public class PlayerMovement3D : MonoBehaviour
     public float tiempoEmpuje = 0.2f;
     private bool estaSiendoEmpujado = false;
 
-    private Animator animator; // Opcional durante el Greyboxing
+    // ---- Información pública para animación, ayuda de ruta y cámara
+    public event System.Action<Vector3, bool> OnPasoIniciado;   // (dirección, ¿empuja caja?)
+    public event System.Action OnPasoTerminado;
+    public bool EstaMoviendose { get { return isMoving || estaSiendoEmpujado; } }
+    public bool EstaEmpujando { get; private set; }
+    public Vector3 Direccion { get; private set; } = Vector3.forward;
+
+    private Animator animator; // Opcional
     private bool isMoving = false;
+
+    // Memoria de una pulsación hecha mientras Jack aún camina (se siente más ágil)
+    private Vector3 bufferDir = Vector3.zero;
+    private float bufferTiempo;
+    private Vector3 lecturaPrevia = Vector3.zero;
+
+    private Transform cajaActual;
+    private Vector3 cajaDestino;
 
     void Start()
     {
-        // Si aún usamos un cilindro sin Animator, no dará error
         animator = GetComponent<Animator>();
     }
 
     void OnEnable() { moveAction.Enable(); }
     void OnDisable() { moveAction.Disable(); }
 
+    private Vector3 LeerDireccion()
+    {
+        Vector2 rawInput = moveAction.ReadValue<Vector2>();
+        // Bloqueo estricto de 4 direcciones traducido a Ejes X y Z
+        if (Mathf.Abs(rawInput.x) > 0.1f) return new Vector3(Mathf.Sign(rawInput.x), 0f, 0f);
+        if (Mathf.Abs(rawInput.y) > 0.1f) return new Vector3(0f, 0f, Mathf.Sign(rawInput.y));
+        return Vector3.zero;
+    }
+
     void Update()
     {
-        if (isMoving || estaSiendoEmpujado) return;
+        if (estaSiendoEmpujado) return;
 
-        Vector2 rawInput = moveAction.ReadValue<Vector2>();
-        Vector3 direction = Vector3.zero;
+        Vector3 direction = LeerDireccion();
 
-        // Bloqueo estricto de 4 direcciones traducido a Ejes X y Z
-        if (Mathf.Abs(rawInput.x) > 0.1f)
-            direction = new Vector3(Mathf.Sign(rawInput.x), 0f, 0f);
-        else if (Mathf.Abs(rawInput.y) > 0.1f)
-            direction = new Vector3(0f, 0f, Mathf.Sign(rawInput.y));
-
-        if (direction != Vector3.zero)
+        if (isMoving)
         {
-            IntentarMover(direction);
+            // Pulsación NUEVA durante el paso: se guarda un instante
+            if (direction != Vector3.zero && direction != lecturaPrevia)
+            {
+                bufferDir = direction;
+                bufferTiempo = Time.time;
+            }
+            lecturaPrevia = direction;
+            return;
         }
-        else
-        {
-            ActualizarAnimador(0f, false);
-        }
+
+        lecturaPrevia = direction;
+
+        if (direction == Vector3.zero && bufferDir != Vector3.zero && Time.time - bufferTiempo < 0.25f)
+            direction = bufferDir;
+        bufferDir = Vector3.zero;
+
+        if (direction != Vector3.zero) IntentarMover(direction);
+        else ActualizarAnimador(0f, false);
     }
 
     private void IntentarMover(Vector3 direction)
     {
         // 1. Girar a Jack instantáneamente
         transform.forward = direction;
+        Direccion = direction;
 
         // 2. RADAR 1: ¿Hay un muro justo frente a Jack?
         if (Physics.Raycast(transform.position, direction, 1f, capaObstaculo))
@@ -77,15 +106,13 @@ public class PlayerMovement3D : MonoBehaviour
                 return;
             }
 
-            // RADAR TERCIARIO (NUEVO): Prevenir que la Piedra entre a los Contenedores
+            // RADAR TERCIARIO: Prevenir que la Piedra entre a los Contenedores
             if (caja.CompareTag("Piedra"))
             {
-                // Lanzamos un rayo que detecta Triggers (como los tachos)
                 if (Physics.Raycast(caja.position, direction, out RaycastHit hitTrigger, 1f, Physics.AllLayers, QueryTriggerInteraction.Collide))
                 {
                     if (hitTrigger.transform.GetComponent<ContenedorReciclaje3D>() != null)
                     {
-                        // Es un tacho y estamos empujando una piedra. Bloqueamos el paso.
                         ActualizarAnimador(0f, false);
                         return;
                     }
@@ -106,6 +133,9 @@ public class PlayerMovement3D : MonoBehaviour
     private IEnumerator MoveToGridPosition(Vector3 direction, Transform cajaAEmpujar)
     {
         isMoving = true;
+        EstaEmpujando = cajaAEmpujar != null;
+        if (GameManager.Instance != null) GameManager.Instance.RegistrarPaso();
+        if (OnPasoIniciado != null) OnPasoIniciado(direction, EstaEmpujando);
 
         Vector3 startPos = transform.position;
         Vector3 targetPos = startPos + direction;
@@ -113,34 +143,46 @@ public class PlayerMovement3D : MonoBehaviour
         Vector3 cajaStartPos = Vector3.zero;
         Vector3 cajaTargetPos = Vector3.zero;
 
+        cajaActual = cajaAEmpujar;
         if (cajaAEmpujar != null)
         {
             cajaStartPos = cajaAEmpujar.position;
             cajaTargetPos = cajaStartPos + direction;
+            cajaDestino = cajaTargetPos;
+            AudioFX.ReproducirEn(Sonido.Empujar, cajaStartPos, 0.8f);
         }
 
         float t = 0f;
         while (t < 1f)
         {
             t += Time.deltaTime * moveSpeed;
-            transform.position = Vector3.Lerp(startPos, targetPos, t);
+            float k = Mathf.Clamp01(t);
+            transform.position = Vector3.Lerp(startPos, targetPos, k);
 
+            // La caja puede haber sido destruida (por ejemplo, el ácido)
             if (cajaAEmpujar != null)
-            {
-                cajaAEmpujar.position = Vector3.Lerp(cajaStartPos, cajaTargetPos, t);
-            }
+                cajaAEmpujar.position = Vector3.Lerp(cajaStartPos, cajaTargetPos, k);
 
             yield return null;
         }
 
         // Asegurar coordenadas exactas al terminar el paso
         transform.position = targetPos;
+        if (cajaAEmpujar != null) cajaAEmpujar.position = cajaTargetPos;
+
+        // Sonido, polvo y empujón de cámara al terminar cada paso
+        Vector3 pies = targetPos + Vector3.down * 0.45f;
         if (cajaAEmpujar != null)
         {
-            cajaAEmpujar.position = cajaTargetPos;
+            EfectosJuego.Polvo(pies);
+            if (ControladorCamara.Instancia != null) ControladorCamara.Instancia.Impacto(0.12f);
         }
+        else AudioFX.ReproducirEn(Sonido.Paso, targetPos, 0.5f, 0.12f);
 
+        cajaActual = null;
+        EstaEmpujando = false;
         isMoving = false;
+        if (OnPasoTerminado != null) OnPasoTerminado();
     }
 
     private void ActualizarAnimador(float speed, bool isPushing)
@@ -154,7 +196,17 @@ public class PlayerMovement3D : MonoBehaviour
     public void AplicarEmpuje(Vector3 posicionAmenaza)
     {
         StopAllCoroutines();
+
+        // Si el golpe llegó empujando una caja, la caja termina de deslizarse a su casilla
+        if (cajaActual != null)
+        {
+            cajaActual.position = cajaDestino;
+            cajaActual = null;
+        }
+
         isMoving = false;
+        EstaEmpujando = false;
+        bufferDir = Vector3.zero;
         StartCoroutine(RutinaEmpuje(posicionAmenaza));
     }
 
@@ -186,5 +238,6 @@ public class PlayerMovement3D : MonoBehaviour
         transform.position = posFinal;
 
         estaSiendoEmpujado = false;
+        if (OnPasoTerminado != null) OnPasoTerminado();
     }
 }

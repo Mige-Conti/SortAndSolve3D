@@ -23,6 +23,7 @@ public class PlacaPresion3D : MonoBehaviour
             if (objetosSobrePlaca == 1 && puertaConectada != null)
             {
                 puertaConectada.CambiarEstado(true); // Abrir puerta
+                AudioFX.ReproducirEn(Sonido.Placa, transform.position, 0.9f);
                 transform.position = posicionOriginal - new Vector3(0, 0.05f, 0); // Efecto de botón presionado
             }
         }
@@ -37,6 +38,7 @@ public class PlacaPresion3D : MonoBehaviour
             {
                 objetosSobrePlaca = 0;
                 puertaConectada.CambiarEstado(false); // Cerrar puerta
+                AudioFX.ReproducirEn(Sonido.Placa, transform.position, 0.6f);
                 transform.position = posicionOriginal; // Botón sube
             }
         }

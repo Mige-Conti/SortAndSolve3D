@@ -16,12 +16,19 @@ public class ContenedorReciclaje3D : MonoBehaviour
         {
             // CLASIFICACIÓN CORRECTA
             Debug.Log("¡Residuo segregado correctamente en el tacho " + gameObject.name + "!");
+            AudioFX.ReproducirEn(Sonido.Absorber, transform.position, 0.9f);
+            AudioFX.ReproducirEn(Sonido.Ding, transform.position, 1f, 0.02f);
+            EfectosJuego.Confeti(transform.position + Vector3.up * 0.8f);
+            if (ControladorCamara.Instancia != null) ControladorCamara.Instancia.Impacto(0.2f);
+            if (GameManager.Instance != null) GameManager.Instance.ResiduoSegregado();
             StartCoroutine(AbsorberResiduo(other.transform));
         }
         else
         {
             // ERROR DE CLASIFICACIÓN: Rechazo cinético y penalización
             Debug.Log("¡Error normativo! Ese residuo no va en este contenedor.");
+            AudioFX.ReproducirEn(Sonido.Error, transform.position, 0.9f);
+            if (GameManager.Instance != null) GameManager.Instance.MostrarAviso("¡Error normativo! Ese residuo no va aquí");
 
             PlayerHealth salud = FindFirstObjectByType<PlayerHealth>();
             if (salud != null)
@@ -49,6 +56,5 @@ public class ContenedorReciclaje3D : MonoBehaviour
 
         Destroy(residuo.gameObject);
 
-        // NOTA: Aquí conectaremos con el GameManager para restar 1 al contador de basuras restantes
     }
 }

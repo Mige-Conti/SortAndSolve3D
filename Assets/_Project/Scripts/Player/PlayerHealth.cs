@@ -11,14 +11,17 @@ public class PlayerHealth : MonoBehaviour
     private bool esInvulnerable = false;
 
     private PlayerMovement3D playerMovement;
+    private JackAnimador animador;
 
     void Start()
     {
+        if (GameManager.Instance != null) vidasMaximas = GameManager.Instance.vidasMaximas;
         vidasActuales = vidasMaximas;
-        playerMovement = GetComponent<PlayerMovement3D>(); // Conectamos con el movimiento 3D
+        playerMovement = GetComponent<PlayerMovement3D>();
+        animador = GetComponent<JackAnimador>();
     }
 
-    // AHORA RECIBE UN VECTOR3 (Coordenadas 3D)
+    // Recibe las coordenadas 3D de lo que hizo daño (para el retroceso)
     public void RecibirDano(Vector3 posicionAmenaza)
     {
         if (vidasActuales <= 0 || esInvulnerable) return;
@@ -26,31 +29,30 @@ public class PlayerHealth : MonoBehaviour
         vidasActuales--;
         Debug.Log("¡Jack recibió daño! Vidas restantes: " + vidasActuales);
 
-        // TODO: Aquí llamaremos a la actualización de la Interfaz UI más adelante
+        // Feedback: sonido, golpe de cámara y chispas rojas
+        AudioFX.Reproducir(Sonido.Dano);
+        EfectosJuego.Chispas(transform.position + Vector3.up * 0.3f, new Color(2f, 0.3f, 0.25f, 1f));
+        if (ControladorCamara.Instancia != null) ControladorCamara.Instancia.Impacto(0.75f);
+
+        if (GameManager.Instance != null) GameManager.Instance.RegistrarDano(vidasActuales);
 
         if (vidasActuales > 0)
         {
-            // Aplicar el retroceso 3D
-            if (playerMovement != null)
-            {
-                playerMovement.AplicarEmpuje(posicionAmenaza);
-            }
+            if (playerMovement != null) playerMovement.AplicarEmpuje(posicionAmenaza);
+            if (animador != null) animador.Parpadear(tiempoInvulnerabilidad);
             StartCoroutine(RutinaInvulnerabilidad());
         }
         else
         {
             Debug.Log("¡Jack se quedó sin vidas! Game Over.");
-            // Apagamos el movimiento
             if (playerMovement != null) playerMovement.enabled = false;
-
-            // TODO: Aquí llamaremos al GameManager para la pantalla de derrota
+            // La pantalla de derrota la dispara el GameManager desde RegistrarDano
         }
     }
 
     private IEnumerator RutinaInvulnerabilidad()
     {
         esInvulnerable = true;
-        // Tip visual para el Greyboxing: Podrías apagar y prender el MeshRenderer aquí para que parpadee
         yield return new WaitForSeconds(tiempoInvulnerabilidad);
         esInvulnerable = false;
     }
