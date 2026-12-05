@@ -104,9 +104,15 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    // Vuelve al menú principal (si existe en el Build); si no, cierra el juego.
     public void SalirDelJuego()
     {
         Time.timeScale = 1f;
+        if (Application.CanStreamedLevelBeLoaded(Progreso.EscenaMenu))
+        {
+            SceneManager.LoadScene(Progreso.EscenaMenu);
+            return;
+        }
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -186,6 +192,7 @@ public class GameManager : MonoBehaviour
         PlayerMovement3D jugador = FindFirstObjectByType<PlayerMovement3D>();
         if (jugador != null) jugador.enabled = false;
 
+        if (victoria) Progreso.RegistrarVictoria(numeroNivel, CalcularEstrellas());
         AudioFX.Reproducir(victoria ? Sonido.Victoria : Sonido.Derrota);
         OnFinDeNivel?.Invoke(victoria, motivo);
     }

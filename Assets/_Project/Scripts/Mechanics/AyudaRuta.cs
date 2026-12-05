@@ -713,23 +713,44 @@ public class AyudaRuta : MonoBehaviour
     // ---------------------------------------------------------------- textos
     private static string EtiquetaTag(string tag)
     {
-        if (tag == "ResiduoGeneral") return "GENERAL";
-        if (tag == "ResiduoPeligroso") return "PELIGROSO";
-        return "PAPEL";
+        switch (tag)
+        {
+            case "ResiduoGeneral": return "GENERAL";
+            case "ResiduoPeligroso": return "PELIGROSO";
+            case "ResiduoOrganico": return "ORGÁNICO";
+            case "ResiduoVidrio": return "VIDRIO";
+            case "ResiduoMetal": return "METAL";
+            case "ResiduoPlastico": return "PLÁSTICO";
+            default: return "PAPEL";
+        }
     }
 
     private static string ColorNombre(string tag)
     {
-        if (tag == "ResiduoGeneral") return "NEGRO";
-        if (tag == "ResiduoPeligroso") return "ROJO";
-        return "AZUL";
+        switch (tag)
+        {
+            case "ResiduoGeneral": return "NEGRO";
+            case "ResiduoPeligroso": return "ROJO";
+            case "ResiduoOrganico": return "MARRÓN";
+            case "ResiduoVidrio": return "VERDE";
+            case "ResiduoMetal": return "AMARILLO";
+            case "ResiduoPlastico": return "BLANCO";
+            default: return "AZUL";
+        }
     }
 
     private static string ColorTag(string tag)
     {
-        if (tag == "ResiduoGeneral") return "#C5CCD8";
-        if (tag == "ResiduoPeligroso") return "#FF6A5A";
-        return "#5AA8FF";
+        switch (tag)
+        {
+            case "ResiduoGeneral": return "#C5CCD8";
+            case "ResiduoPeligroso": return "#FF6A5A";
+            case "ResiduoOrganico": return "#C98A55";
+            case "ResiduoVidrio": return "#4FE07A";
+            case "ResiduoMetal": return "#FFD84A";
+            case "ResiduoPlastico": return "#FFFFFF";
+            default: return "#5AA8FF";
+        }
     }
 
     private string NombreObjeto(int idx)
