@@ -8,6 +8,10 @@ TagManager:
   - ResiduoGeneral
   - ResiduoPeligroso
   - Piedra
+  - ResiduoOrganico
+  - ResiduoVidrio
+  - ResiduoMetal
+  - ResiduoPlastico
   layers:
   - Default
   - TransparentFX
